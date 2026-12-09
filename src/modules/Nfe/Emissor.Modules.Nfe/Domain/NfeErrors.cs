@@ -83,6 +83,16 @@ public static class NfeErrors
     public static readonly Error SefazIndisponivel =
         Error.Unavailable("nfe.sefaz_indisponivel", "A SEFAZ não respondeu. Tente novamente em instantes.");
 
+    // Consulta cadastro (ADR-026)
+    public static readonly Error ConsultaCadastroCnpjInvalido =
+        Error.Validation("nfe.consulta_cadastro_cnpj_invalido", "Informe um CNPJ válido para consultar o cadastro na SEFAZ.");
+
+    public static readonly Error ConsultaCadastroUfInvalida =
+        Error.Validation("nfe.consulta_cadastro_uf_invalida", "Informe a UF do contribuinte (sigla de duas letras).");
+
+    public static readonly Error ConsultaCadastroUfNaoAtendida =
+        Error.Validation("nfe.consulta_cadastro_uf_nao_atendida", "A consulta cadastro desta UF ainda não está configurada no emissor.");
+
     // Webhook
     public static readonly Error WebhookUrlInvalida =
         Error.Validation("webhook.url_invalida", "Informe uma URL https absoluta (http só para localhost), com até 500 caracteres.");

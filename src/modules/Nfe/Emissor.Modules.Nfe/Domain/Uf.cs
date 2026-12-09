@@ -24,6 +24,9 @@ public static class Uf
 
     public static int Codigo(string uf) => Codigos[uf];
 
+    /// <summary>A sigla e de uma das 27 UFs?</summary>
+    public static bool Existe(string uf) => Codigos.ContainsKey(uf);
+
     public static TimeSpan Fuso(string uf) => Fusos.GetValueOrDefault(uf, FusoBrasilia);
 
     /// <summary>Converte um instante para o relogio da UF: a SEFAZ confere o <c>dhEmi</c> com o fuso do emitente.</summary>

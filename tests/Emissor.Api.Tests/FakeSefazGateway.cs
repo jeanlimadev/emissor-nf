@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Security.Cryptography.X509Certificates;
 using System.Xml.Linq;
+using Emissor.Contracts.Emitentes;
 using Emissor.Modules.Nfe.Application.Ports;
 using Emissor.Modules.Nfe.Domain;
 
@@ -29,6 +30,15 @@ public sealed class FakeSefazGateway : ISefazGateway
     public static readonly ConcurrentDictionary<string, int> Consultas = new();
 
     public static int StatusServicoCStat = 107;
+
+    /// <summary>
+    /// O cadastro de ICMS da SEFAZ falsa, por CNPJ. CNPJ fora dele e "nao contribuinte na UF"
+    /// (259, sem ninguem), como a SEFAZ responde.
+    /// </summary>
+    public static readonly ConcurrentDictionary<string, ContribuinteSefaz> Cadastro = new();
+
+    /// <summary>A ultima consulta cadastro: UF consultada, ambiente e CNPJ.</summary>
+    public static (string Uf, AmbienteSefaz Ambiente, string Cnpj)? UltimaConsultaCadastro;
     public static readonly ConcurrentDictionary<string, DestinoSefaz> DestinosPorChave = new();
 
     public Task<StatusServicoSefaz> ConsultarStatusServicoAsync(DestinoSefaz destino, X509Certificate2 certificado, CancellationToken cancellationToken) =>
@@ -124,6 +134,15 @@ public sealed class FakeSefazGateway : ISefazGateway
     public static readonly ConcurrentDictionary<string, int> ConsultasDeRecibo = new();
 
     /// <summary>Primeira consulta do recibo: lote ainda em processamento (105); depois, processado (104) com o protocolo.</summary>
+    public Task<RetornoConsultaCadastro> ConsultarCadastroAsync(string ufConsultada, AmbienteSefaz ambiente, X509Certificate2 certificado, string cnpj, CancellationToken cancellationToken)
+    {
+        UltimaConsultaCadastro = (ufConsultada, ambiente, cnpj);
+
+        return Task.FromResult(Cadastro.TryGetValue(cnpj, out var contribuinte) && contribuinte.Uf == ufConsultada
+            ? new RetornoConsultaCadastro(111, "Consulta cadastro com uma ocorrencia", [contribuinte])
+            : new RetornoConsultaCadastro(259, "Rejeicao: CNPJ da consulta nao cadastrado como contribuinte na UF", []));
+    }
+
     public Task<RetornoRecibo> ConsultarReciboAsync(DestinoSefaz destino, X509Certificate2 certificado, string recibo, CancellationToken cancellationToken)
     {
         var vezes = ConsultasDeRecibo.AddOrUpdate(recibo, 1, (_, n) => n + 1);

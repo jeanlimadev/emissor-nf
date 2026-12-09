@@ -77,6 +77,7 @@ public static class NfeModule
         services.AddScoped<AguardarNfeHandler>();
         services.AddScoped<ReenviarNfeHandler>();
         services.AddScoped<ConsultarStatusServicoHandler>();
+        services.AddScoped<ConsultarCadastroHandler>();
         services.AddScoped<GetDanfeHandler>();
         services.AddScoped<AgendadorDeWebhook>();
         services.AddScoped<ConfigurarWebhookHandler>();

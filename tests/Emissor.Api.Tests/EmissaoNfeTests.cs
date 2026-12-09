@@ -4,6 +4,7 @@ using System.Xml.Linq;
 using Emissor.Contracts.Emitentes;
 using Emissor.Contracts.Nfe;
 using Emissor.Modules.Emitentes.Tests;
+using Emissor.Modules.Nfe.Application.Ports;
 using Emissor.Modules.Nfe.Tests;
 
 namespace Emissor.Api.Tests;
@@ -190,6 +191,50 @@ public sealed class EmissaoNfeTests
         Assert.AreEqual(107, status!.CStat);
         Assert.AreEqual("SVRS", status.Autorizador);
         Assert.AreEqual(AmbienteSefaz.Homologacao, status.Ambiente);
+    }
+
+    [TestMethod]
+    public async Task Consulta_cadastro_traz_a_inscricao_estadual_da_uf_do_contribuinte()
+    {
+        var (client, emitente) = await NovoEmitenteAsync("cadastro");
+        FakeSefazGateway.Cadastro["11222333000181"] = new ContribuinteSefaz(
+            "86123456", "11222333000181", null, "RJ", true, 1, "MERCADO EXEMPLO LTDA", "MERCADO EXEMPLO",
+            "NORMAL - REGIME PERIODICO DE APURACAO", "4711302", new DateOnly(2010, 3, 1), new DateOnly(2010, 3, 1), null,
+            new EnderecoSefaz("RUA DAS FLORES", "10", "LOJA 2", "CENTRO", 3304557, "RIO DE JANEIRO", "20010000"));
+
+        var achado = await client.GetFromJsonAsync<ConsultaCadastroResponse>(
+            $"/api/v1/emitentes/{emitente.Id}/sefaz/cadastro?uf=rj&cnpj=11.222.333/0001-81");
+
+        Assert.AreEqual(111, achado!.CStat);
+        Assert.AreEqual("RJ", achado.Uf);
+        Assert.AreEqual("SVRS", achado.Autorizador);
+        var contribuinte = achado.Contribuintes.Single();
+        Assert.AreEqual("86123456", contribuinte.InscricaoEstadual);
+        Assert.IsTrue(contribuinte.Habilitado);
+        Assert.AreEqual(3304557, contribuinte.Endereco!.CodigoMunicipio);
+        Assert.AreEqual(("RJ", AmbienteSefaz.Homologacao, "11222333000181"), FakeSefazGateway.UltimaConsultaCadastro);
+
+        var ausente = await client.GetFromJsonAsync<ConsultaCadastroResponse>(
+            $"/api/v1/emitentes/{emitente.Id}/sefaz/cadastro?uf=SP&cnpj=11222333000181");
+
+        Assert.AreEqual(259, ausente!.CStat);
+        Assert.AreEqual("SP", ausente.Autorizador);
+        Assert.AreEqual(0, ausente.Contribuintes.Count);
+    }
+
+    [TestMethod]
+    public async Task Consulta_cadastro_recusa_cnpj_invalido_e_uf_sem_servico()
+    {
+        var (client, emitente) = await NovoEmitenteAsync("cadastro-invalido");
+
+        var cnpj = await client.GetAsync($"/api/v1/emitentes/{emitente.Id}/sefaz/cadastro?uf=RJ&cnpj=11222333000100");
+        var uf = await client.GetAsync($"/api/v1/emitentes/{emitente.Id}/sefaz/cadastro?uf=XX&cnpj=11222333000181");
+        var semServico = await client.GetAsync($"/api/v1/emitentes/{emitente.Id}/sefaz/cadastro?uf=BA&cnpj=11222333000181");
+
+        Assert.AreEqual(HttpStatusCode.BadRequest, cnpj.StatusCode);
+        StringAssert.Contains(await cnpj.Content.ReadAsStringAsync(), "nfe.consulta_cadastro_cnpj_invalido");
+        StringAssert.Contains(await uf.Content.ReadAsStringAsync(), "nfe.consulta_cadastro_uf_invalida");
+        StringAssert.Contains(await semServico.Content.ReadAsStringAsync(), "nfe.consulta_cadastro_uf_nao_atendida");
     }
 
     [TestMethod]

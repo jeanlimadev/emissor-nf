@@ -6,7 +6,7 @@
   <PropertyGroup>
     <IsPackable>true</IsPackable>
     <PackageId>Emissor.Contracts</PackageId>
-    <Version>0.5.0</Version>
+    <Version>0.6.0</Version>
     <Authors>Jean Lima</Authors>
     <Description>Contratos e cliente HTTP do emissor-nf (emissao de NF-e modelo 55).</Description>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>

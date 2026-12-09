@@ -115,6 +115,17 @@ internal static class NfeEndpoints
         })
         .WithSummary("Status do autorizador (NfeStatusServico4) com o certificado do emitente. 107 = em operação.");
 
+        group.MapGet("/sefaz/cadastro", async (Guid id, string? uf, string? cnpj, ConsultarCadastroHandler handler, CancellationToken ct) =>
+        {
+            var result = await handler.HandleAsync(id, uf, cnpj, ct);
+
+            return result.IsFailure
+                ? ProblemResults.FromError(result.Error!, "Não foi possível consultar o cadastro na SEFAZ.")
+                : Results.Ok(result.Value);
+        })
+        .WithSummary("Consulta cadastro (CadConsultaCadastro4) de um CNPJ na SEFAZ da UF dele, com o certificado do emitente: inscrição estadual, situação, regime e endereço.")
+        .WithDescription("`uf` é a UF do contribuinte consultado. 111/112 trazem os contribuintes; outro cStat (259: não é contribuinte na UF) vem com a lista vazia. Só a produção traz dados reais.");
+
         return group;
     }
 

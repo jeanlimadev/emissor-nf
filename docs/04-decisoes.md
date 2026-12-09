@@ -198,3 +198,18 @@ degrada 30 dias antes de um certificado vencer e webhook diário `emitente.certi
 OpenAPI publicado em todo ambiente, e `EmissorClient` no pacote `Emissor.Contracts` (só BCL). Deploy
 por Docker Compose no Coolify, um por ambiente, com o runbook em `docs/06-operacao.md`. Motivo: são
 as peças que separam "funciona em homologação" de "dá para deixar rodando sem olhar".
+
+## ADR-026 (2026-12-09): consulta cadastro da SEFAZ para o sistema cliente achar a inscrição estadual
+
+O ERP preenche o cadastro do cliente a partir do CNPJ, e as bases abertas da Receita não trazem a
+inscrição estadual. Quem traz, de graça e oficial, é o CadConsultaCadastro4 da SEFAZ, que exige
+certificado ICP-Brasil na conexão: o emissor já guarda o do emitente e já fala TLS com a SEFAZ.
+Então o emissor expõe `GET /api/v1/emitentes/{id}/sefaz/cadastro?uf=&cnpj=`, síncrono e sem
+persistir nada: a consulta vai à SEFAZ da UF do **contribuinte** (o certificado só identifica quem
+pergunta), e a resposta sai como a SEFAZ deu, com o `cStat` para o cliente decidir. Endereços em
+`EnderecosSefaz.UrlConsultaCadastro`: SP e MG com serviço próprio, as UFs do SVRS no do SVRS (o RJ
+entre elas); as demais UFs entram quando um cliente precisar. O cache e o cuidado com o "consumo
+indevido" (656) ficam com o sistema cliente, que sabe quando a mesma pergunta se repete.
+`Emissor.Contracts` 0.6.0 traz o `ConsultarCadastroAsync`. Pendente de conferir na primeira consulta
+de produção: o endereço de MG (o portal do SVRS não o lista) e se alguma UF recusa certificado de
+contribuinte de fora dela.

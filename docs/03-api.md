@@ -31,6 +31,7 @@ header `X-Admin-Token`. Erros vêm em `ProblemDetails` com `code` estável.
 | PUT | `/api/v1/emitentes/{id}/series/{serieId}` | `{ "proximoNumero"?, "ativa"? }`. Próximo número nunca retrocede. |
 | POST | `/api/v1/emitentes/{id}/nfe` | **Emite.** Header `Idempotency-Key` obrigatório. Valida, enfileira e responde `202` com `NfeResponse`; com `?aguardar=N` (até 60 s) espera o resultado da SEFAZ e responde `200` quando a nota chega a um status final. |
 | GET | `/api/v1/emitentes/{id}/sefaz/status` | Status do autorizador (NfeStatusServico4) com o certificado do emitente. `107` = em operação. |
+| GET | `/api/v1/emitentes/{id}/sefaz/cadastro?uf=&cnpj=` | Consulta cadastro (CadConsultaCadastro4, ADR-026) de um CNPJ na SEFAZ da UF **dele**, com o certificado do emitente: inscrições estaduais, situação (`habilitado`), credenciamento na NF-e, regime, CNAE e endereço. `111`/`112` trazem `contribuintes`; outro `cStat` (`259`: não é contribuinte na UF; `656`: consumo indevido) vem com a lista vazia. UFs: SP, MG e as do SVRS; outra UF responde `400 nfe.consulta_cadastro_uf_nao_atendida`. Só a produção traz dados reais. |
 | GET | `/api/v1/nfe?emitenteId=&status=&page=&pageSize=` | Lista notas do tenant, da mais nova para a mais antiga. |
 | GET | `/api/v1/nfe/{id}` | Situação da nota: status, número, chave, protocolo, `cStat`, `xMotivo`, tentativas. |
 | GET | `/api/v1/nfe/{id}/danfe` | DANFE em PDF (A4 retrato) da nota autorizada. Denegada/cancelada saem com a marca; outras situações respondem `409 nfe.danfe_indisponivel`. |

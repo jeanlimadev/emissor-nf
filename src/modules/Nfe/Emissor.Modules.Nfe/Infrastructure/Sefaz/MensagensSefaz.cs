@@ -15,6 +15,7 @@ namespace Emissor.Modules.Nfe.Infrastructure.Sefaz;
 public static class MensagensSefaz
 {
     public const string Versao = "4.00";
+    public const string VersaoCadastro = "2.00";
     public static readonly XNamespace Ns = "http://www.portalfiscal.inf.br/nfe";
     public static readonly XNamespace Soap = "http://www.w3.org/2003/05/soap-envelope";
 
@@ -50,6 +51,18 @@ public static class MensagensSefaz
             new XAttribute("versao", Versao),
             new XElement(Ns + "tpAmb", (int)ambiente),
             new XElement(Ns + "nRec", recibo)).ToString(SaveOptions.DisableFormatting);
+
+    /// <summary>
+    /// ConsCad 2.00: o cadastro do CNPJ na UF. Nao tem <c>tpAmb</c> (o ambiente e o do endereco
+    /// chamado) e a versao e a do leiaute de cadastro, e nao a 4.00 da NF-e.
+    /// </summary>
+    public static string ConsCad(string uf, string cnpj) =>
+        new XElement(Ns + "ConsCad",
+            new XAttribute("versao", VersaoCadastro),
+            new XElement(Ns + "infCons",
+                new XElement(Ns + "xServ", "CONS-CAD"),
+                new XElement(Ns + "UF", uf),
+                new XElement(Ns + "CNPJ", cnpj))).ToString(SaveOptions.DisableFormatting);
 
     /// <summary>Envelope SOAP 1.2 com a mensagem dentro de <c>nfeDadosMsg</c> no namespace do servico.</summary>
     public static string Envelope(ServicoSefaz servico, string mensagem) =>
@@ -132,6 +145,46 @@ public static class MensagensSefaz
         return new RetornoRecibo(Inteiro(retorno, "cStat"), Texto(retorno, "xMotivo"), protNFe is null ? null : LerProtNFe(protNFe));
     }
 
+    public static RetornoConsultaCadastro LerRetConsCad(XElement retorno)
+    {
+        Esperar(retorno, "retConsCad");
+
+        var infCons = retorno.Element(Ns + "infCons") ?? throw new SefazIndisponivelException("retConsCad sem infCons.");
+        var contribuintes = infCons.Elements(Ns + "infCad").Select(LerInfCad).ToList();
+
+        return new RetornoConsultaCadastro(Inteiro(infCons, "cStat"), Texto(infCons, "xMotivo"), contribuintes);
+    }
+
+    private static ContribuinteSefaz LerInfCad(XElement infCad)
+    {
+        var ender = infCad.Element(Ns + "ender");
+
+        return new ContribuinteSefaz(
+            Opcional(infCad, "IE"),
+            Opcional(infCad, "CNPJ"),
+            Opcional(infCad, "CPF"),
+            Texto(infCad, "UF"),
+            Opcional(infCad, "cSit") == "1",
+            int.TryParse(Opcional(infCad, "indCredNFe"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var credenciamento) ? credenciamento : null,
+            Opcional(infCad, "xNome"),
+            Opcional(infCad, "xFant"),
+            Opcional(infCad, "xRegApur"),
+            Opcional(infCad, "CNAE"),
+            Data(infCad, "dIniAtiv"),
+            Data(infCad, "dUltSit"),
+            Data(infCad, "dBaixa"),
+            ender is null
+                ? null
+                : new EnderecoSefaz(
+                    Opcional(ender, "xLgr"),
+                    Opcional(ender, "nro"),
+                    Opcional(ender, "xCpl"),
+                    Opcional(ender, "xBairro"),
+                    int.TryParse(Opcional(ender, "cMun"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var municipio) ? municipio : null,
+                    Opcional(ender, "xMun"),
+                    Opcional(ender, "CEP")));
+    }
+
     public static ProtocoloSefaz LerProtNFe(XElement protNFe)
     {
         var infProt = protNFe.Element(Ns + "infProt") ?? throw new SefazIndisponivelException("protNFe sem infProt.");
@@ -156,6 +209,13 @@ public static class MensagensSefaz
             : throw new SefazIndisponivelException($"Resposta da SEFAZ sem o campo {nome}.");
 
     private static string Texto(XElement pai, string nome) => pai.Element(Ns + nome)?.Value?.Trim() ?? string.Empty;
+
+    /// <summary>O texto do campo, ou nulo quando ele falta ou vem em branco.</summary>
+    private static string? Opcional(XElement pai, string nome) =>
+        pai.Element(Ns + nome)?.Value?.Trim() is { Length: > 0 } valor ? valor : null;
+
+    private static DateOnly? Data(XElement pai, string nome) =>
+        DateOnly.TryParseExact(Opcional(pai, nome), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var valor) ? valor : null;
 
     private static DateTimeOffset? DataHora(XElement pai, string nome) =>
         DateTimeOffset.TryParse(pai.Element(Ns + nome)?.Value, CultureInfo.InvariantCulture, DateTimeStyles.None, out var valor) ? valor : null;

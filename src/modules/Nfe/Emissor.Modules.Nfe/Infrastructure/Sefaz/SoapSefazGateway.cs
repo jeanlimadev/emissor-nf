@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Security.Authentication;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
+using Emissor.Contracts.Emitentes;
 using Emissor.Modules.Nfe.Application.Ports;
 using Emissor.Modules.Nfe.Domain;
 using Microsoft.Extensions.Logging;
@@ -75,9 +76,20 @@ public sealed class SoapSefazGateway(IOptions<SefazOptions> options, ILogger<Soa
         return MensagensEventos.LerRetInutNFe(resposta);
     }
 
-    private async Task<System.Xml.Linq.XElement> ChamarAsync(DestinoSefaz destino, ServicoSefaz servico, X509Certificate2 certificado, string mensagem, CancellationToken cancellationToken)
+    public async Task<RetornoConsultaCadastro> ConsultarCadastroAsync(string ufConsultada, AmbienteSefaz ambiente, X509Certificate2 certificado, string cnpj, CancellationToken cancellationToken)
     {
-        var url = EnderecosSefaz.Url(destino.Uf, destino.Ambiente, servico, destino.Contingencia);
+        var url = EnderecosSefaz.UrlConsultaCadastro(ufConsultada, ambiente);
+        var mensagem = MensagensSefaz.ConsCad(ufConsultada, cnpj);
+        var resposta = await ChamarAsync(url, ServicoSefaz.ConsultaCadastro, certificado, mensagem, cancellationToken);
+
+        return MensagensSefaz.LerRetConsCad(resposta);
+    }
+
+    private Task<System.Xml.Linq.XElement> ChamarAsync(DestinoSefaz destino, ServicoSefaz servico, X509Certificate2 certificado, string mensagem, CancellationToken cancellationToken) =>
+        ChamarAsync(EnderecosSefaz.Url(destino.Uf, destino.Ambiente, servico, destino.Contingencia), servico, certificado, mensagem, cancellationToken);
+
+    private async Task<System.Xml.Linq.XElement> ChamarAsync(Uri url, ServicoSefaz servico, X509Certificate2 certificado, string mensagem, CancellationToken cancellationToken)
+    {
         var cliente = _clientes.Obter(certificado);
 
         using var conteudo = new StringContent(MensagensSefaz.Envelope(servico, mensagem), Encoding.UTF8);

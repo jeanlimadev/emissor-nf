@@ -61,6 +61,14 @@ public sealed class EmissorClient
     public Task<Resposta<StatusServicoSefazResponse>> StatusSefazAsync(Guid emitenteId, CancellationToken ct = default) =>
         EnviarAsync<StatusServicoSefazResponse>(HttpMethod.Get, $"api/v1/emitentes/{emitenteId}/sefaz/status", null, ct);
 
+    /// <summary>Consulta cadastro de um CNPJ na SEFAZ da <paramref name="uf"/> dele, com o certificado do emitente.</summary>
+    public Task<Resposta<ConsultaCadastroResponse>> ConsultarCadastroAsync(Guid emitenteId, string uf, string cnpj, CancellationToken ct = default) =>
+        EnviarAsync<ConsultaCadastroResponse>(
+            HttpMethod.Get,
+            $"api/v1/emitentes/{emitenteId}/sefaz/cadastro?uf={Uri.EscapeDataString(uf)}&cnpj={Uri.EscapeDataString(cnpj)}",
+            null,
+            ct);
+
     public Task<Resposta<EmitenteResponse>> AtivarContingenciaAsync(Guid emitenteId, string justificativa, CancellationToken ct = default) =>
         EnviarAsync<EmitenteResponse>(HttpMethod.Post, $"api/v1/emitentes/{emitenteId}/contingencia", new ContingenciaRequest(justificativa), ct);
 

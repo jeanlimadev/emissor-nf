@@ -10,7 +10,10 @@ public enum ServicoSefaz
     RetornoAutorizacao,
     ConsultaProtocolo,
     Inutilizacao,
-    RecepcaoEvento
+    RecepcaoEvento,
+
+    /// <summary>CadConsultaCadastro4: o cadastro de contribuintes do ICMS de uma UF (a inscricao estadual por CNPJ).</summary>
+    ConsultaCadastro
 }
 
 /// <summary>
@@ -48,8 +51,48 @@ public static class EnderecosSefaz
         [ServicoSefaz.RetornoAutorizacao] = ("NFeRetAutorizacao4", "nfeRetAutorizacaoLote"),
         [ServicoSefaz.ConsultaProtocolo] = ("NFeConsultaProtocolo4", "nfeConsultaNF"),
         [ServicoSefaz.Inutilizacao] = ("NFeInutilizacao4", "nfeInutilizacaoNF"),
-        [ServicoSefaz.RecepcaoEvento] = ("NFeRecepcaoEvento4", "nfeRecepcaoEvento")
+        [ServicoSefaz.RecepcaoEvento] = ("NFeRecepcaoEvento4", "nfeRecepcaoEvento"),
+        [ServicoSefaz.ConsultaCadastro] = ("CadConsultaCadastro4", "consultaCadastro")
     };
+
+    /// <summary>
+    /// Onde fica a consulta cadastro de cada UF consultada (ADR-026). Ela vai a SEFAZ da UF do
+    /// <b>contribuinte</b>, e nao a do emitente: o certificado so identifica quem pergunta. SP e MG
+    /// tem servico proprio; as UFs do SVRS, o do SVRS. As outras UFs (BA, GO, PR, ...) entram aqui
+    /// quando um cliente precisar. Conferido em 09/12/2026 com as tabelas da DFe.NET (Java_NFe) e do
+    /// frones/nfe; o portal do SVRS nao lista a de MG, entao a primeira consulta real de MG confirma.
+    /// </summary>
+    private static readonly Dictionary<string, (string Producao, string Homologacao)> ConsultaCadastroPropria = new(StringComparer.Ordinal)
+    {
+        ["SP"] = ("https://nfe.fazenda.sp.gov.br/ws/cadconsultacadastro4.asmx",
+                  "https://homologacao.nfe.fazenda.sp.gov.br/ws/cadconsultacadastro4.asmx"),
+        ["MG"] = ("https://nfe.fazenda.mg.gov.br/nfe2/services/CadConsultaCadastro4",
+                  "https://hnfe.fazenda.mg.gov.br/nfe2/services/CadConsultaCadastro4")
+    };
+
+    private static readonly (string Producao, string Homologacao) ConsultaCadastroSvrs =
+        ("https://cad.svrs.rs.gov.br/ws/cadconsultacadastro/cadconsultacadastro4.asmx",
+         "https://cad-homologacao.svrs.rs.gov.br/ws/cadconsultacadastro/cadconsultacadastro4.asmx");
+
+    /// <summary>A consulta cadastro desta UF esta configurada?</summary>
+    public static bool AtendeConsultaCadastro(string uf) => ConsultaCadastroPropria.ContainsKey(uf) || UfsDoSvrs.Contains(uf);
+
+    /// <summary>Quem responde a consulta cadastro da UF: a propria SEFAZ ou o SVRS.</summary>
+    public static string AutorizadorConsultaCadastro(string uf) =>
+        ConsultaCadastroPropria.ContainsKey(uf) ? uf
+        : UfsDoSvrs.Contains(uf) ? "SVRS"
+        : throw new NotSupportedException($"A consulta cadastro da UF {uf} ainda não está configurada no emissor.");
+
+    public static Uri UrlConsultaCadastro(string uf, AmbienteSefaz ambiente)
+    {
+        var enderecos = ConsultaCadastroPropria.TryGetValue(uf, out var proprio)
+            ? proprio
+            : UfsDoSvrs.Contains(uf)
+                ? ConsultaCadastroSvrs
+                : throw new NotSupportedException($"A consulta cadastro da UF {uf} ainda não está configurada no emissor.");
+
+        return new Uri(ambiente == AmbienteSefaz.Producao ? enderecos.Producao : enderecos.Homologacao);
+    }
 
     public static string Autorizador(string uf) =>
         UfsDoSvrs.Contains(uf) ? "SVRS" : throw new NotSupportedException($"A UF {uf} ainda não tem autorizador configurado no emissor.");

@@ -45,7 +45,46 @@ public interface ISefazGateway : ISefazGatewayEventos
     Task<RetornoConsulta> ConsultarPorChaveAsync(DestinoSefaz destino, X509Certificate2 certificado, ChaveAcesso chave, CancellationToken cancellationToken);
 
     Task<RetornoRecibo> ConsultarReciboAsync(DestinoSefaz destino, X509Certificate2 certificado, string recibo, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// CadConsultaCadastro4 (ADR-026): o cadastro de ICMS de um CNPJ na SEFAZ da UF dele. O
+    /// certificado e o do emitente que pergunta; a UF e a do contribuinte consultado.
+    /// </summary>
+    Task<RetornoConsultaCadastro> ConsultarCadastroAsync(string ufConsultada, AmbienteSefaz ambiente, X509Certificate2 certificado, string cnpj, CancellationToken cancellationToken);
 }
+
+/// <summary>
+/// Retorno do CadConsultaCadastro4: 111 uma ocorrencia, 112 mais de uma (o CNPJ com mais de uma
+/// inscricao na UF); qualquer outro cStat vem sem contribuinte (259: nao e contribuinte na UF).
+/// </summary>
+public sealed record RetornoConsultaCadastro(int CStat, string XMotivo, IReadOnlyList<ContribuinteSefaz> Contribuintes);
+
+/// <summary>Um <c>infCad</c>: uma inscricao estadual do contribuinte, com a situacao e o endereco que a UF informa.</summary>
+public sealed record ContribuinteSefaz(
+    string? InscricaoEstadual,
+    string? Cnpj,
+    string? Cpf,
+    string Uf,
+    bool Habilitado,
+    int? CredenciamentoNfe,
+    string? Nome,
+    string? NomeFantasia,
+    string? RegimeApuracao,
+    string? Cnae,
+    DateOnly? InicioAtividade,
+    DateOnly? UltimaSituacao,
+    DateOnly? Baixa,
+    EnderecoSefaz? Endereco);
+
+/// <summary>O <c>ender</c> do <c>infCad</c>. Cada UF preenche o que quer: tudo e opcional.</summary>
+public sealed record EnderecoSefaz(
+    string? Logradouro,
+    string? Numero,
+    string? Complemento,
+    string? Bairro,
+    int? CodigoMunicipio,
+    string? Municipio,
+    string? Cep);
 
 /// <summary>Nao houve resposta util da SEFAZ (timeout, rede, HTTP 5xx, XML inesperado).</summary>
 public sealed class SefazIndisponivelException(string mensagem, Exception? causa = null) : Exception(mensagem, causa);
